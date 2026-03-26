@@ -1,0 +1,11 @@
+fastapi 
+uvicorn 
+websockets
+python-dotenv
+pydantic
+streamlit
+streamlit-elements
+sqlmodel
+pymysql
+pandas
+jinja2
