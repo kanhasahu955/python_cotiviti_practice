@@ -1,0 +1,134 @@
+# Full production-style stack: MySQL + Streamlit + capture API + proctor API + nginx.
+# Usage: make prod
+# Set in .env: MYSQL_PASSWORD, APP_ENV=production, LOG_LEVEL=INFO, LOG_FORMAT=json (optional)
+# For Docker, MYSQL_HOST is overridden to service name "mysql".
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: autoforge_mysql_prod
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-interview_mar_26_cotiviti}
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - autoforge_mysql_prod:/var/lib/mysql
+    # Uses MYSQL_ROOT_PASSWORD from container env (same as MYSQL_ROOT_PASSWORD above).
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - autoforge_internal
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: autoforge_streamlit
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-root}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-interview_mar_26_cotiviti}
+      VOICE_CLIENT_ORIGIN: ${VOICE_CLIENT_ORIGIN:-http://localhost:8080/voice}
+      INTERVIEW_CAPTURE_API_PUBLIC_URL: ${INTERVIEW_CAPTURE_API_PUBLIC_URL:-http://localhost:8777}
+      PROCTOR_OPENCV_WS_PUBLIC_URL: ${PROCTOR_OPENCV_WS_PUBLIC_URL:-ws://localhost:8080/ws/proctor}
+    volumes:
+      - ./workspace:/app/workspace
+      - interview_captures:/app/app/data/interview_captures
+    command:
+      - streamlit
+      - run
+      - app/main.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+    expose:
+      - "8501"
+    networks:
+      - autoforge_internal
+
+  capture-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: autoforge_capture_api
+    restart: unless-stopped
+    working_dir: /app/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-root}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-interview_mar_26_cotiviti}
+    volumes:
+      - interview_captures:/app/app/data/interview_captures
+    command: ["python", "-m", "uvicorn", "interview_capture_api:app", "--host", "0.0.0.0", "--port", "8777"]
+    ports:
+      - "${INTERVIEW_CAPTURE_PORT:-8777}:8777"
+    networks:
+      - autoforge_internal
+
+  proctor-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: autoforge_proctor_api
+    restart: unless-stopped
+    working_dir: /app/app
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+    command: ["python", "-m", "uvicorn", "proctor_opencv_api:app", "--host", "0.0.0.0", "--port", "8778"]
+    ports:
+      - "${PROCTOR_OPENCV_PORT:-8778}:8778"
+    networks:
+      - autoforge_internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: autoforge_nginx
+    restart: unless-stopped
+    depends_on:
+      - streamlit
+      - proctor-api
+    ports:
+      - "${NGINX_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./voice_client:/var/www/voice:ro
+    networks:
+      - autoforge_internal
+
+networks:
+  autoforge_internal:
+    driver: bridge
+
+volumes:
+  autoforge_mysql_prod:
+  interview_captures:

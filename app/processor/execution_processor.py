@@ -6,12 +6,20 @@ class ExecutionProcessor:
     def format_output(result: ExecutionResult) -> str:
         divider = "═" * 72
 
+        ps = result.practice_set_id if result.practice_set_id is not None else "—"
+        wf = result.workspace_file_id if result.workspace_file_id is not None else "—"
+        ck = result.code_kind if result.code_kind else "—"
+
         return f"""{divider}
+USER ID       : {result.user_id}
 STATUS        : {result.status}
 RETURN CODE   : {result.return_code}
 TIME          : {result.execution_time_ms} ms
 REQUEST ID    : {result.request_id}
-FILE          : {result.file_path}
+PRACTICE SET  : {ps}
+WORKSPACE FILE: {wf}
+CODE KIND     : {ck}
+RUNNER FILE   : {result.file_path}
 CREATED UTC   : {result.created_at.isoformat()}Z
 {divider}
 

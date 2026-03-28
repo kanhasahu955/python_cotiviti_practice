@@ -1,38 +1,62 @@
 import streamlit as st
-from ui.components import editor_component, console, metrics
-from repositories.execution_repository import ExecutionRepository
+
+from ui.components import console, editor_component
 
 
-def layout(code, output):
+def render_editor_panels(
+    code: str,
+    output: str,
+    *,
+    language: str = "python",
+    editor_key: str = "ace_main",
+    output_narrative: str | None = None,
+) -> tuple[str, str]:
+    """
+    Editor + output side by side (equal visual weight), stdin below full width.
+    Maximize editor hides the output column for that view (session toggle).
+    """
+    if "editor_maximized" not in st.session_state:
+        st.session_state.editor_maximized = False
 
-    history = ExecutionRepository.list_recent(20)
+    st.session_state.editor_maximized = st.checkbox(
+        "Maximize editor (full width code; output below)",
+        value=st.session_state.editor_maximized,
+        help="Taller layout for longer scripts.",
+    )
+    editor_h = 900 if st.session_state.editor_maximized else 640
 
-    st.sidebar.title("Execution History")
+    st.markdown(
+        '<p class="panel-head-txt" style="margin-bottom:0.5rem">Editor</p>',
+        unsafe_allow_html=True,
+    )
 
-    metrics(history)
+    if st.session_state.editor_maximized:
+        code_value = editor_component(
+            code,
+            language=language,
+            editor_key=editor_key,
+            height=editor_h,
+        )
+        console(output, narrative_md=output_narrative)
+    else:
+        left, right = st.columns([1.05, 1], gap="medium")
+        with left:
+            code_value = editor_component(
+                code,
+                language=language,
+                editor_key=editor_key,
+                height=editor_h,
+            )
+        with right:
+            console(output, narrative_md=output_narrative)
 
-    for h in history[:8]:
-
-        st.sidebar.caption(f"{h.id} • {h.status} • {h.execution_time_ms}ms")
-
-    st.markdown("### Python Editor")
-
-    left,right = st.columns([2,1])
-
-    with left:
-
-        code_value = editor_component(code)
-
-        if code_value is None:
-
-            code_value = code
-
-        stdin = st.text_area("stdin",height=120)
-
-    with right:
-
-        st.markdown("### Console")
-
-        console(output)
+    st.markdown('<p class="field-hint">Standard input (stdin)</p>', unsafe_allow_html=True)
+    stdin = st.text_area(
+        "stdin",
+        label_visibility="collapsed",
+        height=88,
+        placeholder="Optional stdin for your program…",
+        key="stdin_area",
+    )
 
     return code_value, stdin

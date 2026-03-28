@@ -1,11 +1,25 @@
-fastapi 
-uvicorn 
+fastapi
+uvicorn
+python-multipart
 websockets
 python-dotenv
 pydantic
-streamlit
-streamlit-elements
+streamlit>=1.33.0
+streamlit-ace
+plotly>=5.18.0
 sqlmodel
 pymysql
 pandas
 jinja2
+pillow
+pygments
+playwright
+openai>=1.40.0
+# LiveKit: Streamlit token minting + voice agent (make agent-dev) — Gemini needs google-genai
+livekit-api>=0.12.0
+livekit-agents[openai,google,silero,turn-detector]~=1.4
+livekit-plugins-noise-cancellation>=0.2.0
+google-genai>=1.0.0
+# Server-side proctor WebSocket (`make proctor-opencv-api`) — Haar face + luminance on JPEG frames
+opencv-python-headless>=4.8.0
+numpy>=1.24.0

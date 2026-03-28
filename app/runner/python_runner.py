@@ -34,7 +34,9 @@ class PythonRunner:
 
                 capture_output=True,
 
-                text=True
+                text=True,
+
+                timeout=settings.python_run_timeout_seconds,
 
             )
 
@@ -59,6 +61,44 @@ class PythonRunner:
                 "execution_time_ms": int((end-start)*1000),
 
                 "log_message": "execution completed",
+
+                "file_path": str(self.file_path),
+
+            }
+
+            result["final_output"] = self.format_output(result)
+
+            return result
+
+        except subprocess.TimeoutExpired as e:
+
+            end = time.time()
+
+            out = ""
+
+            if e.stdout:
+
+                out = e.stdout if isinstance(e.stdout, str) else e.stdout.decode(errors="replace")
+
+            result = {
+
+                "title": "python_execution",
+
+                "source_code": source_code,
+
+                "stdin_input": stdin_input,
+
+                "stdout_output": out,
+
+                "stderr_output": "Execution timed out.",
+
+                "status": "timeout",
+
+                "return_code": -1,
+
+                "execution_time_ms": int((end - start) * 1000),
+
+                "log_message": "timeout",
 
                 "file_path": str(self.file_path),
 

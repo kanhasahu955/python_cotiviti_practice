@@ -9,7 +9,8 @@ address = "0.0.0.0"
 gatherUsageStats = false
 
 [client]
-showErrorDetails = "none"
+showErrorDetails = "full"
+toolbarMode = "minimal"
 
 [theme]
 primaryColor = "#2563EB"
