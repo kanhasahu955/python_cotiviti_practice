@@ -1324,6 +1324,17 @@
       pointer-events: none;
     }
     .video-placeholder[hidden] { display: none !important; }
+    .video-bg-hint {
+      margin: -0.35rem 1rem 0.5rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.68rem;
+      line-height: 1.45;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .video-bg-hint strong { color: rgba(226, 232, 240, 0.95); font-weight: 600; }
     .btn-sec.cam-off {
       border-color: rgba(251, 191, 36, 0.45);
       color: #fbbf24;
@@ -2465,6 +2476,12 @@
               </div>
             </div>
           </div>
+          <p class="video-bg-hint" role="note">
+            <strong>Real room behind you?</strong> This app does not add a virtual background. A flat color usually means
+            <strong>browser or OS camera effects</strong> (blur / replace background). Click the <strong>camera</strong> icon in the address bar
+            (Chrome / Edge) and turn those off, or disable similar options in Dell / Lenovo / Zoom / Teams webcam software — then <strong>Reconnect</strong>.
+            Keep <strong>Full camera frame (letterbox)</strong> on in Proctoring below to see the full picture without cropping.
+          </p>
           <div class="activity-rail" id="activity-rail" aria-label="Session activity">
             <span class="ar-pill you" id="ar-you"><span class="ar-dot"></span>You</span>
             <span class="ar-pill ai" id="ar-ai"><span class="ar-dot"></span>AI</span>
@@ -4134,6 +4151,22 @@ When the voice session starts, greet the user briefly and invite them to ask any
       }
     }
 
+    /** Ask for raw camera (no blur / synthetic background) when the browser exposes these constraints. */
+    function buildVideoCaptureDefaults() {
+      const base = {
+        resolution: { width: 1280, height: 720, frameRate: 30 },
+      };
+      try {
+        const sup =
+          typeof navigator.mediaDevices?.getSupportedConstraints === "function"
+            ? navigator.mediaDevices.getSupportedConstraints()
+            : {};
+        if (sup.backgroundBlur) base.backgroundBlur = false;
+        if (sup.backgroundReplacement) base.backgroundReplacement = false;
+      } catch (_) {}
+      return base;
+    }
+
     async function connect() {
       const serverUrl = inUrl.value.trim();
       const token = inToken.value.trim();
@@ -4162,9 +4195,7 @@ When the voice session starts, greet the user briefly and invite them to ask any
         dynacast: false,
         autoSubscribe: true,
         audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        videoCaptureDefaults: {
-          resolution: { width: 1280, height: 720, frameRate: 30 },
-        },
+        videoCaptureDefaults: buildVideoCaptureDefaults(),
       });
 
       room.on(RoomEvent.ParticipantConnected, (participant) => {
